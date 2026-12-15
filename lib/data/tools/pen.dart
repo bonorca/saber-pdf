@@ -2,6 +2,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:perfect_freehand/perfect_freehand.dart';
 import 'package:saber/components/canvas/_stroke.dart';
+import 'package:saber/components/canvas/stroke_predictor.dart';
 import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/data/tools/_tool.dart';
@@ -60,6 +61,7 @@ class Pen extends Tool {
   static const ballpointPenIcon = FontAwesomeIcons.pen;
 
   static Stroke? currentStroke;
+  static final _predictor = StrokePredictor();
   Color color;
   bool pressureEnabled;
   StrokeOptions options;
@@ -79,8 +81,10 @@ class Pen extends Tool {
     Offset position,
     EditorPage page,
     int pageIndex,
-    double? pressure,
-  ) {
+    double? pressure, {
+    Duration? time,
+  }) {
+    _predictor.reset();
     currentStroke = Stroke(
       color: color,
       pressureEnabled: pressureEnabled,
@@ -89,19 +93,38 @@ class Pen extends Tool {
       page: page,
       toolId: toolId,
     );
-    onDragUpdate(position, pressure);
+    onDragUpdate(position, pressure, time: time);
   }
 
-  void onDragUpdate(Offset position, double? pressure) {
-    currentStroke?.addPoint(position, pressure);
+  /// [time] is the input event's timestamp, used to predict the stroke.
+  void onDragUpdate(Offset position, double? pressure, {Duration? time}) {
+    final stroke = currentStroke;
+    if (stroke == null) return;
+    stroke.addPoint(position, pressure);
+    _predictor.add(position, time);
+    stroke.predictedPoints = stows.editorStrokePrediction.value
+        ? _predictor.predict()
+        : const [];
+  }
+
+  /// Removes the predicted part of the current stroke, e.g. when the pen
+  /// has stopped moving. Returns whether anything changed.
+  static bool clearPrediction() {
+    final stroke = currentStroke;
+    if (stroke == null) return false;
+    final hadPrediction = stroke.hasPrediction;
+    stroke.predictedPoints = const [];
+    return hadPrediction;
   }
 
   Stroke? onDragEnd() {
     final stroke = currentStroke;
     currentStroke = null;
+    _predictor.reset();
     if (stroke == null) return null;
 
     return stroke
+      ..predictedPoints = const []
       ..options.isComplete = true
       ..markPolygonNeedsUpdating();
   }

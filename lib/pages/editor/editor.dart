@@ -23,6 +23,7 @@ import 'package:saber/components/canvas/canvas_image.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
 import 'package:saber/components/canvas/pdf_links.dart';
 import 'package:saber/components/canvas/save_indicator.dart';
+import 'package:saber/components/canvas/stroke_predictor.dart';
 import 'package:saber/components/editor/read_only_banner.dart';
 import 'package:saber/components/theming/adaptive_alert_dialog.dart';
 import 'package:saber/components/theming/adaptive_icon.dart';
@@ -171,6 +172,9 @@ class EditorState extends State<Editor> {
   // used to prevent accidentally drawing when pinch zooming
   var lastSeenPointerCount = 0;
   Timer? _lastSeenPointerCountTimer;
+
+  /// Removes the stroke prediction once the pen stops sending events.
+  Timer? _clearPredictionTimer;
 
   ValueNotifier<QuillStruct?> quillFocus = ValueNotifier(null);
 
@@ -674,6 +678,7 @@ class EditorState extends State<Editor> {
         page,
         dragPageIndex!,
         currentPressure,
+        time: details.sourceTimeStamp,
       );
     } else if (currentTool is Eraser) {
       for (final stroke in (currentTool as Eraser).checkForOverlappingStrokes(
@@ -717,8 +722,16 @@ class EditorState extends State<Editor> {
     Offset offset = position - previousPosition;
 
     if (currentTool is Pen) {
-      (currentTool as Pen).onDragUpdate(position, currentPressure);
+      (currentTool as Pen).onDragUpdate(
+        position,
+        currentPressure,
+        time: details.sourceTimeStamp,
+      );
       page.redrawStrokes();
+      _clearPredictionTimer?.cancel();
+      _clearPredictionTimer = Timer(StrokePredictor.staleAfter, () {
+        if (Pen.clearPrediction()) page.redrawStrokes();
+      });
     } else if (currentTool is Eraser) {
       for (final stroke in (currentTool as Eraser).checkForOverlappingStrokes(
         position,
@@ -866,6 +879,7 @@ class EditorState extends State<Editor> {
     }
     final page = coreInfo.pages[dragPageIndex!];
     bool shouldSave = true;
+    _clearPredictionTimer?.cancel();
     setState(() {
       if (currentTool is Pen) {
         final newStroke = (currentTool as Pen).onDragEnd();

@@ -141,6 +141,13 @@ class Stows {
     true,
     volatile: !_isOnMainIsolate,
   );
+
+  /// Draws the stroke slightly ahead of the pen to hide input latency.
+  final editorStrokePrediction = PlainStow(
+    'editorStrokePrediction',
+    true,
+    volatile: !_isOnMainIsolate,
+  );
   final editorAutoInvert = PlainStow(
     'editorAutoInvert',
     true,

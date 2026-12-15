@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/data/prefs.dart';
 
 /// Shows what the pen and display report, to tune pen support on devices
 /// we can't test directly. Strings are English only: it's a debugging tool.
@@ -119,6 +120,18 @@ class _PenDiagnosticsPageState extends State<PenDiagnosticsPage>
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          ListenableBuilder(
+            listenable: stows.editorStrokePrediction,
+            builder: (context, _) => SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Stroke prediction'),
+              subtitle: const Text(
+                'Draws the stroke slightly ahead of the pen to hide latency',
+              ),
+              value: stows.editorStrokePrediction.value,
+              onChanged: (value) => stows.editorStrokePrediction.value = value,
+            ),
+          ),
           SelectableText(lines.join('\n')),
           const SizedBox(height: 12),
           Listener(

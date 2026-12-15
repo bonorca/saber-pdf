@@ -20,6 +20,21 @@ class Stroke {
   @protected
   final List<PointVector> points = [];
 
+  /// Where the pen is expected to be soon, see [StrokePredictor].
+  /// Drawn while the stroke is in progress, but never saved.
+  List<PointVector> _predictedPoints = const [];
+
+  set predictedPoints(List<Offset> predicted) {
+    if (predicted.isEmpty && _predictedPoints.isEmpty) return;
+    final pressure = points.lastOrNull?.pressure;
+    _predictedPoints = [
+      for (final point in predicted) PointVector(point.dx, point.dy, pressure),
+    ];
+    markPolygonNeedsUpdating();
+  }
+
+  bool get hasPrediction => _predictedPoints.isNotEmpty;
+
   bool get isEmpty => points.isEmpty;
   int get length => points.length;
 
@@ -227,8 +242,11 @@ class Stroke {
     final rememberSimulatedPressure =
         quality == .high && options.simulatePressure && options.isComplete;
 
+    final input = options.isComplete || _predictedPoints.isEmpty
+        ? points
+        : [...points, ..._predictedPoints];
     final polygon = getStroke(
-      skipPoints(points, quality.N),
+      skipPoints(input, quality.N),
       options: quality.isLowQuality
           ? options.copyWith(
               simulatePressure: false,
