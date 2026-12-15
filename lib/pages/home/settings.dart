@@ -31,6 +31,7 @@ import 'package:saber/data/routes.dart';
 import 'package:saber/data/sentry/sentry_init.dart';
 import 'package:saber/data/tools/shape_pen.dart';
 import 'package:saber/i18n/strings.g.dart';
+import 'package:saber/pages/pen_diagnostics.dart';
 import 'package:stow/stow.dart';
 
 class const SettingsPage({super.key}) extends StatefulWidget {
@@ -606,6 +607,16 @@ class _SettingsPageState extends State<SettingsPage> {
                   subtitle: t.logs.debuggingInfo,
                   icon: Icons.receipt_long,
                   onPressed: () => context.push(RoutePaths.logs),
+                ),
+                SettingsButton(
+                  title: 'Pen diagnostics',
+                  subtitle: 'What the pen and display report',
+                  icon: Icons.draw,
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const PenDiagnosticsPage(),
+                    ),
+                  ),
                 ),
               ],
             ),
