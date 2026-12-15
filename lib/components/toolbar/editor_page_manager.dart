@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/canvas_gesture_detector.dart';
@@ -31,6 +33,33 @@ class EditorPageManager extends StatefulWidget {
 
   final TransformationController transformationController;
 
+  static const _previewMaxHeight = 250.0;
+  static double _previewMaxWidth(bool cupertino) => cupertino ? 100 : 150;
+
+  /// How much a page is scaled down for its preview.
+  static double previewScale(Size pageSize, {required bool cupertino}) => min(
+    _previewMaxWidth(cupertino) / pageSize.width,
+    _previewMaxHeight / pageSize.height,
+  );
+
+  /// The height of one list item, matching the layout in [build]:
+  /// padding, the preview row (at least as tall as the drag handle),
+  /// then a row of [IconButton]s.
+  static double itemHeight(Size pageSize, {required bool cupertino}) {
+    final previewHeight =
+        pageSize.height * previewScale(pageSize, cupertino: cupertino);
+    return 8 + max(previewHeight, 40) + kMinInteractiveDimension + 8;
+  }
+
+  /// Scroll offset at which the item for [pageIndex] starts.
+  static double scrollOffsetOf(
+    int pageIndex,
+    List<Size> pageSizes, {
+    required bool cupertino,
+  }) => pageSizes
+      .take(pageIndex)
+      .fold(0.0, (sum, size) => sum + itemHeight(size, cupertino: cupertino));
+
   @override
   State<EditorPageManager> createState() => _EditorPageManagerState();
 }
@@ -43,14 +72,31 @@ class _EditorPageManagerState extends State<EditorPageManager> {
     transformationController: widget.transformationController,
   );
 
+  ScrollController? _scrollController;
+
+  @override
+  void dispose() {
+    _scrollController?.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final platform = Theme.of(context).platform;
     final cupertino = platform.isCupertino;
+    final mediaQuery = MediaQuery.of(context);
+    _scrollController ??= ScrollController(
+      initialScrollOffset: EditorPageManager.scrollOffsetOf(
+        widget.currentPageIndex ?? 0,
+        [for (final page in widget.coreInfo.pages) page.size],
+        cupertino: cupertino,
+      ),
+    );
     return SizedBox(
       width: cupertino ? null : 300,
       height: cupertino ? 600 : null,
       child: ReorderableListView.builder(
+        scrollController: _scrollController,
         buildDefaultDragHandles: false,
         itemCount: widget.coreInfo.pages.length,
         itemBuilder: (context, pageIndex) {
@@ -72,14 +118,29 @@ class _EditorPageManagerState extends State<EditorPageManager> {
                       ),
                       ConstrainedBox(
                         constraints: BoxConstraints(
-                          maxWidth: cupertino ? 100 : 150,
-                          maxHeight: 250,
+                          maxWidth: EditorPageManager._previewMaxWidth(
+                            cupertino,
+                          ),
+                          maxHeight: EditorPageManager._previewMaxHeight,
                         ),
                         child: FittedBox(
-                          child: CanvasPreview(
-                            pageIndex: pageIndex,
-                            height: null,
-                            coreInfo: widget.coreInfo,
+                          // The preview is laid out at full page size, so
+                          // lower the pixel ratio to render pdfs at the
+                          // size they're shown instead of full resolution.
+                          child: MediaQuery(
+                            data: mediaQuery.copyWith(
+                              devicePixelRatio:
+                                  mediaQuery.devicePixelRatio *
+                                  EditorPageManager.previewScale(
+                                    widget.coreInfo.pages[pageIndex].size,
+                                    cupertino: cupertino,
+                                  ),
+                            ),
+                            child: CanvasPreview(
+                              pageIndex: pageIndex,
+                              height: null,
+                              coreInfo: widget.coreInfo,
+                            ),
                           ),
                         ),
                       ),
