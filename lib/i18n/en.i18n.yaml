@@ -376,5 +376,7 @@ editor:
     unlockAxisAlignedPan: Unlock panning to horizontal or vertical
     lockAxisAlignedPan: Lock panning to horizontal or vertical
   pages: Pages
+  tableOfContents: Table of contents
+  noTableOfContents: This PDF has no table of contents
   untitled: Untitled
   needsToSaveBeforeExiting: Saving your changes… You can safely exit the editor when it's done

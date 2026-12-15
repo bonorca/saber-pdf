@@ -320,6 +320,12 @@ class Translations$editor$en {
 	/// en: 'Pages'
 	String get pages => 'Pages';
 
+	/// en: 'Table of contents'
+	String get tableOfContents => 'Table of contents';
+
+	/// en: 'This PDF has no table of contents'
+	String get noTableOfContents => 'This PDF has no table of contents';
+
 	/// en: 'Untitled'
 	String get untitled => 'Untitled';
 

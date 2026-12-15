@@ -13,6 +13,16 @@ class PdfEditorImage extends EditorImage {
 
   final _pdfDocument = ValueNotifier<PdfDocument?>(null);
 
+  /// The (cached) document this page comes from.
+  FutureOr<PdfDocument> get pdfDocument => assetCache.pdfDocumentCache.load(
+    pdfFile?.path ?? 'inline_pdf_$id.pdf',
+    pdfBytes: pdfBytes,
+  );
+
+  /// Equal for all pages imported from the same PDF:
+  /// the asset path, or the shared bytes object for old inline assets.
+  Object get pdfSource => pdfFile?.path ?? pdfBytes!;
+
   static final log = Logger('PdfEditorImage');
 
   new({
@@ -135,10 +145,7 @@ class PdfEditorImage extends EditorImage {
     }
 
     assert(id != -1, 'id must be set before firstLoad is called');
-    _pdfDocument.value ??= await assetCache.pdfDocumentCache.load(
-      pdfFile?.path ?? 'inline_pdf_$id.pdf',
-      pdfBytes: pdfBytes,
-    );
+    _pdfDocument.value ??= await pdfDocument;
     await _pdfDocument.value!.pages[pdfPage].ensureLoaded();
   }
 

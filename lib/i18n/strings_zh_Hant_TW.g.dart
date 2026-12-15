@@ -231,6 +231,8 @@ class Translations$editor$zh_Hant_TW extends Translations$editor$en {
 	@override late final Translations$editor$quill$zh_Hant_TW quill = Translations$editor$quill$zh_Hant_TW.internal(_root);
 	@override late final Translations$editor$hud$zh_Hant_TW hud = Translations$editor$hud$zh_Hant_TW.internal(_root);
 	@override String get pages => '頁面';
+	@override String get tableOfContents => '目錄';
+	@override String get noTableOfContents => '此 PDF 沒有目錄';
 	@override String get untitled => '無標題';
 	@override String get needsToSaveBeforeExiting => '正在儲存您的變更⋯⋯完成後，您可以安全地結束編輯器';
 }

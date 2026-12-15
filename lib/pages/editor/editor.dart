@@ -21,6 +21,7 @@ import 'package:saber/components/canvas/canvas.dart';
 import 'package:saber/components/canvas/canvas_gesture_detector.dart';
 import 'package:saber/components/canvas/canvas_image.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
+import 'package:saber/components/canvas/pdf_links.dart';
 import 'package:saber/components/canvas/save_indicator.dart';
 import 'package:saber/components/editor/read_only_banner.dart';
 import 'package:saber/components/theming/adaptive_alert_dialog.dart';
@@ -30,6 +31,7 @@ import 'package:saber/components/theming/saber_theme.dart';
 import 'package:saber/components/toolbar/color_bar.dart';
 import 'package:saber/components/toolbar/editor_bottom_sheet.dart';
 import 'package:saber/components/toolbar/editor_page_manager.dart';
+import 'package:saber/components/toolbar/pdf_outline_dialog.dart';
 import 'package:saber/components/toolbar/toolbar.dart';
 import 'package:saber/data/editor/editor_core_info.dart';
 import 'package:saber/data/editor/editor_exporter.dart';
@@ -52,6 +54,7 @@ import 'package:saber/i18n/strings.g.dart';
 import 'package:saber/pages/home/whiteboard.dart';
 import 'package:sbn/change.dart';
 import 'package:super_clipboard/super_clipboard.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class const _PhotoInfo(final Uint8List bytes, final String extension);
 
@@ -561,7 +564,76 @@ class EditorState extends State<Editor> {
 
   static const changePageThreshold = 50.0;
 
+  /// Where the current pointer went down, for detecting taps on pdf links.
+  Offset? _linkTapDownPosition;
+
+  /// Whether the current pointer drew something, in which case
+  /// it shouldn't also follow a pdf link.
+  var _pointerDrew = false;
+  var _linkPointersDown = 0;
+
+  void _onLinkPointerDown(PointerDownEvent event) {
+    _linkPointersDown++;
+    // Multi-finger gestures (zoom, undo taps) are never link taps
+    _linkTapDownPosition =
+        _linkPointersDown == 1 && event.buttons == kPrimaryButton
+        ? event.position
+        : null;
+    _pointerDrew = false;
+  }
+
+  void _onLinkPointerCancel(PointerCancelEvent event) {
+    if (_linkPointersDown > 0) _linkPointersDown--;
+    _linkTapDownPosition = null;
+  }
+
+  void _onLinkPointerUp(PointerUpEvent event) {
+    if (_linkPointersDown > 0) _linkPointersDown--;
+    final downPosition = _linkTapDownPosition;
+    _linkTapDownPosition = null;
+    if (downPosition == null) return;
+    if ((event.position - downPosition).distance > kTouchSlop) return;
+    if (currentTool == Tool.textEditing) return;
+    // Let the gesture recognizers finish first, since a tap may start a stroke
+    Timer.run(() {
+      if (!_pointerDrew) _followPdfLinkAt(event.position);
+    });
+  }
+
+  Future<void> _followPdfLinkAt(Offset globalPosition) async {
+    final pageIndex = onWhichPageIsFocalPoint(globalPosition);
+    if (pageIndex == null) return;
+    final page = coreInfo.pages[pageIndex];
+    final image = page.backgroundImage;
+    if (image is! PdfEditorImage || page.renderBox == null) return;
+
+    final link = await pdfLinkAt(
+      image,
+      page.size,
+      page.renderBox!.globalToLocal(globalPosition),
+    );
+    if (link == null || !mounted) return;
+
+    if (link.url case final url? when isOpenableLinkUrl(url)) {
+      await launchUrl(url, mode: LaunchMode.externalApplication);
+    } else if (link.dest case final dest?) {
+      final targetPage = notePageOfPdfPage(
+        coreInfo.pages,
+        image,
+        dest.pageNumber,
+      );
+      if (targetPage == null) return;
+      CanvasGestureDetector.scrollToPage(
+        pageIndex: targetPage,
+        pages: coreInfo.pages,
+        screenWidth: MediaQuery.sizeOf(context).width,
+        transformationController: _transformationController,
+      );
+    }
+  }
+
   void onDrawStart(ScaleStartDetails details) {
+    if (currentTool is! Select) _pointerDrew = true;
     final page = coreInfo.pages[dragPageIndex!];
     final position = page.renderBox!.globalToLocal(details.focalPoint);
     history.canRedo = false;
@@ -1484,7 +1556,7 @@ class EditorState extends State<Editor> {
         stows.editorToolbarAlignment.value == .left ||
         stows.editorToolbarAlignment.value == .right;
 
-    final Widget canvas = CanvasGestureDetector(
+    final Widget canvasGestureDetector = CanvasGestureDetector(
       key: _canvasGestureDetectorKey,
       filePath: coreInfo.filePath,
       isDrawGesture: isDrawGesture,
@@ -1519,6 +1591,12 @@ class EditorState extends State<Editor> {
         );
       },
       transformationController: _transformationController,
+    );
+    final Widget canvas = Listener(
+      onPointerDown: _onLinkPointerDown,
+      onPointerUp: _onLinkPointerUp,
+      onPointerCancel: _onLinkPointerCancel,
+      child: canvasGestureDetector,
     );
 
     final readonlyBanner = ReadOnlyBanner(
@@ -1798,6 +1876,28 @@ class EditorState extends State<Editor> {
                       );
                     }),
                   ),
+                  if (coreInfo.pages.any(
+                    (page) => page.backgroundImage is PdfEditorImage,
+                  ))
+                    IconButton(
+                      icon: const AdaptiveIcon(
+                        icon: Icons.toc,
+                        cupertinoIcon: CupertinoIcons.list_bullet_indent,
+                      ),
+                      tooltip: t.editor.tableOfContents,
+                      onPressed: () => showPdfOutlineDialog(
+                        context,
+                        pages: coreInfo.pages,
+                        onSelect: (pageIndex) =>
+                            CanvasGestureDetector.scrollToPage(
+                              pageIndex: pageIndex,
+                              pages: coreInfo.pages,
+                              screenWidth: MediaQuery.sizeOf(context).width,
+                              transformationController:
+                                  _transformationController,
+                            ),
+                      ),
+                    ),
                   IconButton(
                     icon: const AdaptiveIcon(
                       icon: Icons.grid_view,

@@ -231,6 +231,8 @@ class Translations$editor$zh_Hans_CN extends Translations$editor$en {
 	@override late final Translations$editor$quill$zh_Hans_CN quill = Translations$editor$quill$zh_Hans_CN.internal(_root);
 	@override late final Translations$editor$hud$zh_Hans_CN hud = Translations$editor$hud$zh_Hans_CN.internal(_root);
 	@override String get pages => '页面';
+	@override String get tableOfContents => '目录';
+	@override String get noTableOfContents => '此 PDF 没有目录';
 	@override String get untitled => '未命名';
 	@override String get needsToSaveBeforeExiting => '正在保存您的更改… 完成后您可以安全地退出编辑器';
 }

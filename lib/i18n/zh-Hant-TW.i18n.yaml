@@ -376,5 +376,7 @@ editor:
     unlockAxisAlignedPan: 解鎖水平或垂直平移
     lockAxisAlignedPan: 鎖定水平或垂直平移
   pages: 頁面
+  tableOfContents: 目錄
+  noTableOfContents: 此 PDF 沒有目錄
   untitled: 無標題
   needsToSaveBeforeExiting: 正在儲存您的變更⋯⋯完成後，您可以安全地結束編輯器
