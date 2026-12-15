@@ -1862,45 +1862,6 @@ class EditorState extends State<Editor> {
                 actions: [
                   IconButton(
                     icon: const AdaptiveIcon(
-                      icon: Icons.insert_page_break,
-                      cupertinoIcon: CupertinoIcons.add,
-                    ),
-                    tooltip: t.editor.menu.insertPage,
-                    onPressed: () => setState(() {
-                      final currentPageIndex = this.currentPageIndex;
-                      insertPageAfter(currentPageIndex);
-                      CanvasGestureDetector.scrollToPage(
-                        pageIndex: currentPageIndex + 1,
-                        pages: coreInfo.pages,
-                        screenWidth: MediaQuery.sizeOf(context).width,
-                        transformationController: _transformationController,
-                      );
-                    }),
-                  ),
-                  if (coreInfo.pages.any(
-                    (page) => page.backgroundImage is PdfEditorImage,
-                  ))
-                    IconButton(
-                      icon: const AdaptiveIcon(
-                        icon: Icons.toc,
-                        cupertinoIcon: CupertinoIcons.list_bullet_indent,
-                      ),
-                      tooltip: t.editor.tableOfContents,
-                      onPressed: () => showPdfOutlineDialog(
-                        context,
-                        pages: coreInfo.pages,
-                        onSelect: (pageIndex) =>
-                            CanvasGestureDetector.scrollToPage(
-                              pageIndex: pageIndex,
-                              pages: coreInfo.pages,
-                              screenWidth: MediaQuery.sizeOf(context).width,
-                              transformationController:
-                                  _transformationController,
-                            ),
-                      ),
-                    ),
-                  IconButton(
-                    icon: const AdaptiveIcon(
                       icon: Icons.grid_view,
                       cupertinoIcon: CupertinoIcons.rectangle_grid_2x2,
                     ),
@@ -1910,7 +1871,7 @@ class EditorState extends State<Editor> {
                         context: context,
                         builder: (context) => AdaptiveAlertDialog(
                           title: Text(t.editor.pages),
-                          content: pageManager(context),
+                          content: pagesAndOutline(context),
                           actions: const [],
                         ),
                       );
@@ -2075,6 +2036,54 @@ class EditorState extends State<Editor> {
       },
       currentTool: currentTool,
       currentScale: _transformationController.value.approxScale,
+    );
+  }
+
+  /// The page manager, plus a table of contents tab if the note has a pdf.
+  Widget pagesAndOutline(BuildContext context) {
+    final hasPdf = coreInfo.pages.any(
+      (page) => page.backgroundImage is PdfEditorImage,
+    );
+    if (!hasPdf) return pageManager(context);
+
+    return SizedBox(
+      width: 320,
+      height: MediaQuery.sizeOf(context).height * 0.7,
+      child: DefaultTabController(
+        length: 2,
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(
+            children: [
+              TabBar(
+                tabs: [
+                  Tab(text: t.editor.pages),
+                  Tab(text: t.editor.tableOfContents),
+                ],
+              ),
+              Expanded(
+                child: TabBarView(
+                  children: [
+                    pageManager(context),
+                    PdfOutlineList(
+                      pages: coreInfo.pages,
+                      onSelect: (pageIndex) {
+                        Navigator.of(context).pop();
+                        CanvasGestureDetector.scrollToPage(
+                          pageIndex: pageIndex,
+                          pages: coreInfo.pages,
+                          screenWidth: MediaQuery.sizeOf(context).width,
+                          transformationController: _transformationController,
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
