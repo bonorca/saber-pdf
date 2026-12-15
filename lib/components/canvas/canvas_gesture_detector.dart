@@ -98,6 +98,34 @@ class CanvasGestureDetector extends StatefulWidget {
     return top;
   }
 
+  /// How far a transform with [scale] and [translation] must move to be in
+  /// bounds, for pages laid out [width] wide.
+  ///
+  /// Zoomed out, the pages are centred horizontally. At 1x they can't move
+  /// sideways. Zoomed in, they can be panned up to half the screen past
+  /// either edge, so there's room to write beside the page.
+  /// They can never be scrolled above the top of the first page.
+  @visibleForTesting
+  static Offset boundsAdjustment({
+    required double scale,
+    required Offset translation,
+    required double width,
+  }) {
+    if (scale < 1) {
+      return Offset(width * (1 - scale) / 2 - translation.dx, 0);
+    }
+    final overscroll = scale > 1.001 ? width / 2 : 0.0;
+    final maxX = overscroll;
+    final minX = width * (1 - scale) - overscroll;
+    final dx = translation.dx > maxX
+        ? maxX - translation.dx
+        : translation.dx < minX
+        ? minX - translation.dx
+        : 0.0;
+    final dy = translation.dy > 0 ? -translation.dy : 0.0;
+    return Offset(dx, dy);
+  }
+
   static void scrollToPage({
     required int pageIndex,
     required List<EditorPage> pages,
@@ -346,15 +374,11 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
 
   Timer? _snapZoomTimer;
 
-  /// Corrects the transform if it's out of bounds.
-  /// If the scale is less than 1, centers the pages horizontally.
-  /// Otherwise, prevents the user from scrolling past the edges.
+  /// Corrects the transform if it's out of bounds: see
+  /// [CanvasGestureDetector.boundsAdjustment].
   void onTransformChanged() {
     final scale = widget._transformationController.value.approxScale;
     final translation = widget._transformationController.value.getTranslation();
-
-    double adjustmentX = 0;
-    double adjustmentY = 0;
 
     // snap to 1.0x zoom
     _snapZoomTimer?.cancel();
@@ -363,28 +387,15 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
     if (diffFrom1 < 0.05 && diffFrom1 > 0.001)
       _snapZoomTimer = Timer(const Duration(milliseconds: 200), resetZoom);
 
-    if (scale < 1) {
-      // horizontally center pages if zoomed out
-      final center = containerBounds.maxWidth * (1 - scale) / 2;
-      adjustmentX = center - translation.x;
-    } else {
-      // if zoomed in, don't allow scrolling past the edges
-      late final minX = containerBounds.maxWidth * (1 - scale);
-      if (translation.x > 0) {
-        adjustmentX = -translation.x;
-      } else if (translation.x < minX) {
-        adjustmentX = minX - translation.x;
-      }
-
-      if (translation.y > 0) {
-        adjustmentY = -translation.y;
-      }
-    }
-
-    if (adjustmentX.abs() > 0.1 || adjustmentY.abs() > 0.1) {
+    final adjustment = CanvasGestureDetector.boundsAdjustment(
+      scale: scale,
+      translation: Offset(translation.x, translation.y),
+      width: containerBounds.maxWidth,
+    );
+    if (adjustment.dx.abs() > 0.1 || adjustment.dy.abs() > 0.1) {
       widget._transformationController.value.leftTranslateByDouble(
-        adjustmentX,
-        adjustmentY,
+        adjustment.dx,
+        adjustment.dy,
         0,
         1,
       );
