@@ -1,7 +1,10 @@
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:saber/components/canvas/pdf_links.dart';
 import 'package:saber/components/toolbar/pdf_outline_dialog.dart';
+import 'package:saber/data/editor/page.dart';
 
 PdfOutlineNode node(
   String title,
@@ -16,6 +19,20 @@ PdfOutlineNode node(
 );
 
 void main() {
+  test('pdfRectInNotePage centres the pdf with a margin on each side', () {
+    const a4 = Size(595, 842);
+    final notePage = EditorPage.normalizePageSize(
+      a4.width * pdfPageWidthFactor,
+      a4.height,
+    );
+    final rect = pdfRectInNotePage(a4, notePage);
+
+    expect(rect.height, moreOrLessEquals(notePage.height));
+    expect(rect.width / rect.height, moreOrLessEquals(a4.width / a4.height));
+    expect(rect.left, moreOrLessEquals(rect.width * 0.25));
+    expect(notePage.width - rect.right, moreOrLessEquals(rect.width * 0.25));
+  });
+
   test('isOpenableLinkUrl only allows harmless schemes', () {
     expect(isOpenableLinkUrl(Uri.parse('https://example.com')), isTrue);
     expect(isOpenableLinkUrl(Uri.parse('HTTP://example.com')), isTrue);

@@ -1398,9 +1398,10 @@ class EditorState extends State<Editor> {
     for (final pdfPage in pdfDocument.pages) {
       assert(pdfPage.pageNumber >= 1, 'pdfrx page numbers start at 1');
 
-      // Resize to a similar size to other pages
+      // Resize to a similar size to other pages, with room to write on
+      // both sides of the pdf (which is drawn centred in the page)
       final pageSize = EditorPage.normalizePageSize(
-        pdfPage.width,
+        pdfPage.width * pdfPageWidthFactor,
         pdfPage.height,
       );
 

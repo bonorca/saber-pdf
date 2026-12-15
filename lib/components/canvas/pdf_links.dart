@@ -30,18 +30,31 @@ Future<PdfLink?> pdfLinkAt(
   final document = await image.pdfDocument;
   final pdfPage = document.pages[image.pdfPage];
   await pdfPage.ensureLoaded();
-  // shortcut: assumes the pdf fills the note page (true for imported pdfs),
-  // switch to the image's dstRect if users can resize pdf backgrounds.
+  final pageRect = pdfRectInNotePage(pdfPage.size, notePageSize);
   for (final link in await pdfPage.loadLinks()) {
     for (final rect in link.rects) {
       if (rect
-          .toRect(page: pdfPage, scaledPageSize: notePageSize)
+          .toRectInDocument(page: pdfPage, pageRect: pageRect)
           .contains(position)) {
         return link;
       }
     }
   }
   return null;
+}
+
+/// How many times wider than the pdf a note page is made when importing,
+/// leaving a writable margin on each side.
+const pdfPageWidthFactor = 1.5;
+
+/// Where a pdf page of [pdfSize] is drawn in a note page of [notePageSize]:
+/// scaled to fit and centred, like [PdfPageView] does.
+Rect pdfRectInNotePage(Size pdfSize, Size notePageSize) {
+  final fitted = applyBoxFit(BoxFit.contain, pdfSize, notePageSize);
+  return Alignment.center.inscribe(
+    fitted.destination,
+    Offset.zero & notePageSize,
+  );
 }
 
 /// Links come from untrusted PDFs: only open harmless schemes.
