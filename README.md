@@ -1,5 +1,16 @@
 # <img src="https://github.com/saber-notes/saber/raw/main/assets/icon/icon.png" width="30" height="30" alt="Logo"> Saber
 
+> [!NOTE]
+> **This is an unofficial personal fork** of [saber-notes/saber](https://github.com/saber-notes/saber).
+> It adds a table of contents for imported PDFs and makes links inside PDFs clickable.
+> Download it from [Releases](https://github.com/bonorca/saber/releases).
+>
+> - It installs alongside the official app (Android package `com.bonorca.saber`).
+> - Follow a link with a tap that doesn't draw: a finger tap with finger drawing off, the select tool, or read-only mode.
+> - Don't edit the same note in both apps at once: sync keeps the newest whole file and never merges.
+>
+> The store badges below link to the official app, not this fork.
+
 [<img src='https://github.com/saber-notes/saber/blob/main/assets_raw/badges/google-play-badge.svg'
     alt='Get it on Google Play'
     height=50>][google_play]
