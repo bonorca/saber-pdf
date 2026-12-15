@@ -16,10 +16,15 @@ void main() {
     expect(adjust(0.5, 300), const Offset(-200, 0));
   });
 
-  test('at 1x, pages cannot move sideways', () {
+  test('at 1x, pages can pan half a screen past either edge', () {
     expect(adjust(1, 0), Offset.zero);
-    expect(adjust(1, 50), const Offset(-50, 0));
-    expect(adjust(1, -50), const Offset(50, 0));
+    expect(adjust(1, 200), Offset.zero); // left edge of the page at mid-screen
+    expect(
+      adjust(1, -200),
+      Offset.zero,
+    ); // right edge of the page at mid-screen
+    expect(adjust(1, 250), const Offset(-50, 0));
+    expect(adjust(1, -250), const Offset(50, 0));
   });
 
   test('zoomed in, pages can pan half a screen past either edge', () {

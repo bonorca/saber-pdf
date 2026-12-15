@@ -101,9 +101,9 @@ class CanvasGestureDetector extends StatefulWidget {
   /// How far a transform with [scale] and [translation] must move to be in
   /// bounds, for pages laid out [width] wide.
   ///
-  /// Zoomed out, the pages are centred horizontally. At 1x they can't move
-  /// sideways. Zoomed in, they can be panned up to half the screen past
-  /// either edge, so there's room to write beside the page.
+  /// Zoomed out, the pages are centred horizontally. Otherwise they can be
+  /// panned up to half the screen past either edge, so there's room to write
+  /// beside the page.
   /// They can never be scrolled above the top of the first page.
   @visibleForTesting
   static Offset boundsAdjustment({
@@ -114,7 +114,7 @@ class CanvasGestureDetector extends StatefulWidget {
     if (scale < 1) {
       return Offset(width * (1 - scale) / 2 - translation.dx, 0);
     }
-    final overscroll = scale > 1.001 ? width / 2 : 0.0;
+    final overscroll = width / 2;
     final maxX = overscroll;
     final minX = width * (1 - scale) - overscroll;
     final dx = translation.dx > maxX
