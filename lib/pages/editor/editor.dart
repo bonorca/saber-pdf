@@ -510,6 +510,36 @@ class EditorState extends State<Editor> {
     return null;
   }
 
+  /// The page under [focalPoint], or the page below it if it's between or
+  /// beside pages, so a stroke can start anywhere around a page.
+  int? pageForStrokeAt(Offset focalPoint) => pageForStrokeIndex([
+    for (final page in coreInfo.pages)
+      if (page.renderBox case final renderBox?)
+        (renderBox.globalToLocal(focalPoint), page.size)
+      else
+        null,
+  ]);
+
+  /// Index of the first page (top to bottom) that the point is on, beside
+  /// or above, else the last page. Points are in each page's own coordinates;
+  /// pages that aren't laid out (null) are skipped.
+  ///
+  /// Pages paint over the page above them, so a stroke that starts between
+  /// pages belongs to the lower page: then any part of it that runs up into
+  /// the page above stays visible, instead of being covered by the page below.
+  @visibleForTesting
+  static int? pageForStrokeIndex(List<(Offset, Size)?> pointsInPages) {
+    int? last;
+    for (int i = 0; i < pointsInPages.length; ++i) {
+      final entry = pointsInPages[i];
+      if (entry == null) continue;
+      final (point, size) = entry;
+      if (point.dy <= size.height) return i;
+      last = i;
+    }
+    return last;
+  }
+
   /// The position of the previous draw gesture event.
   /// Used to move a selection.
   Offset previousPosition = .zero;
@@ -558,7 +588,7 @@ class EditorState extends State<Editor> {
       return false;
     }
 
-    dragPageIndex = onWhichPageIsFocalPoint(details.focalPoint);
+    dragPageIndex = pageForStrokeAt(details.focalPoint);
     return dragPageIndex != null;
   }
 
