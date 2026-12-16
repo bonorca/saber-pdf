@@ -11,11 +11,16 @@ class CanvasPreview extends StatelessWidget implements PreferredSizeWidget {
     this.pageIndex = 0,
     required this.height,
     required this.coreInfo,
+    this.currentScale = double.maxFinite,
   });
 
   final int pageIndex;
   final double? height;
   final EditorCoreInfo coreInfo;
+
+  /// How much the preview is scaled down, so small previews can skip
+  /// expensive details like pencil textures. Defaults to full quality.
+  final double currentScale;
 
   late final pageSize =
       coreInfo.pages.getOrNull(pageIndex)?.size ?? EditorPage.defaultSize;
@@ -34,7 +39,7 @@ class CanvasPreview extends StatelessWidget implements PreferredSizeWidget {
       currentStrokeDetectedShape: null,
       currentSelection: null,
       currentToolIsSelect: false,
-      currentScale: double.maxFinite,
+      currentScale: currentScale,
     );
   }
 }

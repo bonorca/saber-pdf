@@ -98,11 +98,23 @@ class _EditorPageManagerState extends State<EditorPageManager> {
       child: ReorderableListView.builder(
         scrollController: _scrollController,
         buildDefaultDragHandles: false,
+        // Known heights let the list jump straight to the current page
+        // instead of building every preview before it (which ran out of memory).
+        itemExtentBuilder: (index, _) => index < widget.coreInfo.pages.length
+            ? EditorPageManager.itemHeight(
+                widget.coreInfo.pages[index].size,
+                cupertino: cupertino,
+              )
+            : null,
         itemCount: widget.coreInfo.pages.length,
         itemBuilder: (context, pageIndex) {
           final isEmptyLastPage =
               pageIndex == widget.coreInfo.pages.length - 1 &&
               widget.coreInfo.pages[pageIndex].isEmpty;
+          final scale = EditorPageManager.previewScale(
+            widget.coreInfo.pages[pageIndex].size,
+            cupertino: cupertino,
+          );
           return InkWell(
             key: ValueKey(pageIndex),
             onTap: () => scrollToPage(pageIndex),
@@ -130,16 +142,15 @@ class _EditorPageManagerState extends State<EditorPageManager> {
                           child: MediaQuery(
                             data: mediaQuery.copyWith(
                               devicePixelRatio:
-                                  mediaQuery.devicePixelRatio *
-                                  EditorPageManager.previewScale(
-                                    widget.coreInfo.pages[pageIndex].size,
-                                    cupertino: cupertino,
-                                  ),
+                                  mediaQuery.devicePixelRatio * scale,
                             ),
                             child: CanvasPreview(
                               pageIndex: pageIndex,
                               height: null,
                               coreInfo: widget.coreInfo,
+                              // Full quality pencil strokes need a GPU pass
+                              // each, which ran out of memory on long notes.
+                              currentScale: scale,
                             ),
                           ),
                         ),
