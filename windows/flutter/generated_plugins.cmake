@@ -9,7 +9,6 @@ list(APPEND FLUTTER_PLUGIN_LIST
   flutter_secure_storage_windows
   irondash_engine_context
   permission_handler_windows
-  printing
   screen_retriever_windows
   super_native_extensions
   url_launcher_windows
