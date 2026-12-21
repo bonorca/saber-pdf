@@ -60,7 +60,8 @@ jobs:
           done
 
           if [ "$regenerate_lock" = true ]; then
-            git submodule update --init --depth 1 submodules/flutter
+            # Not --depth 1: flutter reads its version from the git tags.
+            git submodule update --init --filter=blob:none submodules/flutter
             submodules/flutter/bin/flutter pub get
             git add pubspec.lock
           fi
