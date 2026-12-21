@@ -7,7 +7,6 @@ on:
 
 permissions:
   contents: write
-  issues: write
 
 concurrency:
   group: sync-upstream
@@ -17,7 +16,7 @@ jobs:
   sync:
     if: github.repository == 'bonorca/saber-pdf'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - name: Checkout fork
         uses: actions/checkout@v7
@@ -45,13 +44,26 @@ jobs:
           fi
 
           # Files this fork owns: keep the fork's version (or its deletion).
+          regenerate_lock=false
           for f in $(git diff --name-only --diff-filter=U); do
             case "$f" in
               README*.md|assets/icon/*|android/app/src/main/res/mipmap-*/*|windows/runner/resources/app_icon.ico)
                 if git checkout --ours -- "$f" 2>/dev/null; then git add -- "$f"; else git rm -q -- "$f"; fi
                 ;;
+              pubspec.lock)
+                # Generated from pubspec.yaml, which differs from upstream's
+                # (no sentry), so rebuild it rather than merge it.
+                git checkout --theirs -- pubspec.lock
+                regenerate_lock=true
+                ;;
             esac
           done
+
+          if [ "$regenerate_lock" = true ]; then
+            git submodule update --init --depth 1 submodules/flutter
+            submodules/flutter/bin/flutter pub get
+            git add pubspec.lock
+          fi
 
           conflicts=$(git diff --name-only --diff-filter=U)
           if [ -z "$conflicts" ]; then
@@ -71,23 +83,11 @@ jobs:
         if: steps.merge.outputs.status == 'merged'
         run: git push origin HEAD:pdf-toc-links
 
-      - name: Open an issue about the conflict
+      # Issues are off in this fork, so fail the run: GitHub emails the failure.
+      - name: Report conflicts
         if: steps.merge.outputs.status == 'conflict'
         env:
-          GH_TOKEN: ${{ github.token }}
           CONFLICTS: ${{ steps.merge.outputs.conflicts }}
         run: |
-          title="Upstream merge needs manual attention"
-          if [ -n "$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[].number')" ]; then
-            echo "An issue is already open."
-            exit 0
-          fi
-          upstream=$(git rev-parse --short upstream/main)
-          printf '%s\n' \
-            "The weekly merge of saber-notes/saber main ($upstream) into pdf-toc-links stopped on conflicts in:" \
-            "" \
-            '```' "$CONFLICTS" '```' \
-            "" \
-            "Merge it locally: git fetch upstream && git merge upstream/main, resolve, run the tests, push." \
-            > body.md
-          gh issue create --title "$title" --body-file body.md
+          echo "::error title=Upstream merge needs manual attention::Conflicts in: $(echo $CONFLICTS). Merge locally: git fetch upstream && git merge upstream/main, resolve, run the tests, push."
+          exit 1
